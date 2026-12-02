@@ -1,0 +1,35 @@
+services:
+  db:
+    # Postgres with the pgvector extension pre-installed (used in Week 3-4)
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-docqa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docqa}
+      POSTGRES_DB: ${POSTGRES_DB:-docqa}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docqa -d docqa"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    # --reload restarts the server when you edit code (dev only)
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      # Inside Compose, the database host is the service name "db", not localhost
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-docqa}:${POSTGRES_PASSWORD:-docqa}@db:5432/${POSTGRES_DB:-docqa}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/code/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
